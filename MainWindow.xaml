@@ -354,6 +354,8 @@
                 
                 <!-- Project Links (Left) -->
                 <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+                    <Button Content="Orbs" Click="OrbQuests_Click"
+                            Background="Transparent" BorderThickness="0" Padding="8,6"/>
                     <Button x:Name="GitHubBtn" ToolTipService.ToolTip="GitHub" Click="GitHubBtn_Click"
                             Background="Transparent" BorderThickness="0" Padding="8,6">
                         <StackPanel Orientation="Horizontal" Spacing="6">
