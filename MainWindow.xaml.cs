@@ -464,6 +464,7 @@ namespace DiscordActivityMockV2
             _appWindow.Changed -= AppWindow_Changed;
             _activityTimer.Stop();
             _autoStopTimer.Stop();
+            StopOrbCycle();
             StopRunningProcess();
             if (!_isActivityRunning)
                 CleanTemporaryFiles();
