@@ -18,6 +18,7 @@ namespace DiscordActivityMockV2
         public int AutoStopMinutes { get; set; } = 30;
         public bool DontShowStartWarning { get; set; } = false;
         public bool IsDarkTheme { get; set; } = true;
+        public string DiscordToken { get; set; } = "";
     }
 
     [JsonSerializable(typeof(ActivityItem[]))]

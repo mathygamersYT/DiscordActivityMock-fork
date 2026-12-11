@@ -88,6 +88,12 @@ namespace DiscordActivityMockV2
         private bool _dontShowStartWarning = false;
         private bool _isDarkTheme = true;
 
+        // Quest farming
+        private string _discordToken = "";
+        private bool _isQuestRunning;
+        private CancellationTokenSource? _questRunCts;
+        private QuestClient? _activeQuestClient;
+
         // Window management
         private readonly AppWindow _appWindow;
         private readonly IntPtr _hwnd;
@@ -111,7 +117,7 @@ namespace DiscordActivityMockV2
             _autoStopTimer = new DispatcherTimer();
             _autoStopTimer.Tick += AutoStopTimer_Tick;
 
-            // AppWindow.Resize uses physical pixels; convert the desired 860x400 DIPs at this monitor's DPI.
+            // AppWindow.Resize uses physical pixels; convert the desired 860x470 DIPs at this monitor's DPI.
             _hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
             var windowId = Win32Interop.GetWindowIdFromWindow(_hwnd);
             _appWindow = AppWindow.GetFromWindowId(windowId);
@@ -119,7 +125,7 @@ namespace DiscordActivityMockV2
             uint dpi = GetDpiForWindow(_hwnd);
             double dpiScale = dpi == 0 ? 1.0 : dpi / 96.0;
             int desiredWidth = (int)Math.Round(860 * dpiScale);
-            int desiredHeight = (int)Math.Round(400 * dpiScale);
+            int desiredHeight = (int)Math.Round(470 * dpiScale);
             int workAreaMargin = (int)Math.Round(32 * dpiScale);
             int initialWidth = Math.Min(desiredWidth, Math.Max(1, workArea.Width - workAreaMargin));
             int initialHeight = Math.Min(desiredHeight, Math.Max(1, workArea.Height - workAreaMargin));
@@ -448,6 +454,18 @@ namespace DiscordActivityMockV2
             MadeWithText.Text = Localization.Get("MadeWith");
             ByText.Text = Localization.Get("By");
             SetToolTip(InfoBtn, Localization.Get("About"));
+
+            // Quest farming card
+            QuestTitleText.Text = Localization.Get("QuestSectionTitle");
+            SetToolTip(QuestTokenBtn, Localization.Get("QuestTokenSettings"));
+            QuestTokenFlyoutTitle.Text = Localization.Get("QuestTokenTitle");
+            QuestTokenBox.PlaceholderText = Localization.Get("QuestTokenPlaceholder");
+            QuestTokenHelpText.Text = Localization.Get("QuestTokenHelp");
+            QuestSaveTokenText.Text = Localization.Get("QuestSaveToken");
+            FarmBtnText.Text = Localization.Get("FarmQuests");
+            StopQuestsBtnText.Text = Localization.Get("Stop");
+            QuestStatusText.Text = Localization.Get("QuestIdle");
+            UpdateQuestTokenStatusText();
         }
 
         /// <summary>Sets the tooltip and the accessible name, so icon-only buttons are announced by screen readers.</summary>
@@ -461,6 +479,7 @@ namespace DiscordActivityMockV2
         {
             _isWindowClosed = true;
             _windowLifetime.Cancel();
+            _questRunCts?.Cancel();
             _appWindow.Changed -= AppWindow_Changed;
             _activityTimer.Stop();
             _autoStopTimer.Stop();
@@ -579,6 +598,11 @@ namespace DiscordActivityMockV2
             StartActivityBtn.IsEnabled = canChangeActivity;
             StopActivityBtn.IsEnabled = _isActivityRunning;
 
+            // Quest farming is independent of the WordPad mock, but both must not fight over Discord's presence.
+            FarmQuestsBtn.IsEnabled = !_isQuestRunning && !activityBusy && !string.IsNullOrEmpty(_discordToken);
+            StopQuestsBtn.IsEnabled = _isQuestRunning;
+            QuestTokenBtn.IsEnabled = !_isQuestRunning;
+
             LoadingRing.IsActive = _isPreparingWordPad || _isCatalogLoading;
             StatusIndicator.Fill = _isActivityRunning ? _runningBrush : _inactiveBrush;
             StatusText.Text = Localization.Get(_isActivityRunning ? "Running" : "Inactive");
@@ -614,6 +638,105 @@ namespace DiscordActivityMockV2
 
         #endregion
 
+        #region Quest farming
+
+        private void QuestTokenFlyout_Opening(object sender, object e)
+        {
+            QuestTokenBox.Password = _discordToken ?? "";
+        }
+
+        private void QuestSaveTokenBtn_Click(object sender, RoutedEventArgs e)
+        {
+            _discordToken = (QuestTokenBox.Password ?? "").Trim();
+            SaveSettings();
+            UpdateQuestTokenStatusText();
+            UpdateControlStates();
+            QuestTokenFlyout.Hide();
+        }
+
+        private void UpdateQuestTokenStatusText()
+        {
+            if (_isWindowClosed)
+                return;
+
+            QuestTokenStatusText.Text = string.IsNullOrEmpty(_discordToken) ? Localization.Get("QuestTokenMissing") : Localization.Get("QuestTokenSet");
+        }
+
+        private async void FarmQuestsBtn_Click(object sender, RoutedEventArgs e)
+        {
+            await RunQuestFarmingAsync();
+        }
+
+        private void StopQuestsBtn_Click(object sender, RoutedEventArgs e)
+        {
+            _questRunCts?.Cancel();
+        }
+
+        /// <summary>Runs the quest farmer in the background and mirrors its events onto the quest card.</summary>
+        private async Task RunQuestFarmingAsync()
+        {
+            if (_isQuestRunning || string.IsNullOrEmpty(_discordToken))
+                return;
+
+            _isQuestRunning = true;
+            var cts = new CancellationTokenSource();
+            _questRunCts = cts;
+            UpdateControlStates();
+
+            QuestStatusText.Text = Localization.Get("QuestStarting");
+            QuestProgress.Value = 0;
+            QuestPercentText.Text = "";
+
+            try
+            {
+                var client = new QuestClient(_discordToken);
+                _activeQuestClient = client;
+                var farmer = new QuestFarmer(client);
+
+                farmer.StatusChanged += message => DispatcherQueue.TryEnqueue(() =>
+                {
+                    if (!_isWindowClosed)
+                        QuestStatusText.Text = message;
+                });
+                farmer.ProgressChanged += percent => DispatcherQueue.TryEnqueue(() =>
+                {
+                    if (_isWindowClosed)
+                        return;
+
+                    int clamped = Math.Clamp(percent, 0, 100);
+                    QuestProgress.Value = clamped;
+                    QuestPercentText.Text = $"{clamped}%";
+                });
+
+                await farmer.RunAsync(cts.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                // Stop button or window close: a clean end for the run.
+                if (!_isWindowClosed)
+                    QuestStatusText.Text = Localization.Get("QuestStopped");
+            }
+            catch (Exception ex)
+            {
+                AppLog.Error("Quest farming", ex);
+                if (!_isWindowClosed)
+                    QuestStatusText.Text = $"{Localization.Get("Error")}: {ex.Message}";
+            }
+            finally
+            {
+                _isQuestRunning = false;
+                _questRunCts?.Dispose();
+                _questRunCts = null;
+                _activeQuestClient?.Dispose();
+                _activeQuestClient = null;
+
+                if (!_isWindowClosed)
+                    UpdateControlStates();
+            }
+        }
+
+        #endregion
+
         #region Settings
 
         private void LoadSettings()
@@ -632,6 +755,7 @@ namespace DiscordActivityMockV2
                         _dontShowStartWarning = settings.DontShowStartWarning;
                         _isDarkTheme = settings.IsDarkTheme;
                         _hideDelaySeconds = Math.Clamp(settings.HideDelaySeconds, 1, 60);
+                        _discordToken = settings.DiscordToken ?? "";
                     }
                 }
             }
@@ -656,7 +780,8 @@ namespace DiscordActivityMockV2
                     AutoStopEnabled = _autoStopEnabled,
                     AutoStopMinutes = _autoStopMinutes,
                     DontShowStartWarning = _dontShowStartWarning,
-                    IsDarkTheme = _isDarkTheme
+                    IsDarkTheme = _isDarkTheme,
+                    DiscordToken = _discordToken
                 };
 
                 string? dir = Path.GetDirectoryName(settingsPath);
@@ -689,6 +814,7 @@ namespace DiscordActivityMockV2
             ApplyTheme(_isDarkTheme);
             UpdateHideStatusText();
             UpdateTimerStatusText();
+            UpdateQuestTokenStatusText();
         }
 
         #endregion

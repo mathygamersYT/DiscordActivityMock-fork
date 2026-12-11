@@ -360,7 +360,24 @@ namespace DiscordActivityMockV2
             ["StopActivityBeforeUpdate"] = T(
                 "Stop the current activity before updating.",
                 "Detén la actividad actual antes de actualizar.",
-                "Pare a atividade atual antes de atualizar.")
+                "Pare a atividade atual antes de atualizar."),
+
+            // Quest farming
+            ["QuestSectionTitle"] = T("Quest Farmer", "Farmer de misiones", "Farmador de missões"),
+            ["QuestTokenSettings"] = T("Discord token settings", "Configuración del token de Discord", "Configurações do token do Discord"),
+            ["QuestTokenTitle"] = T("Discord user token", "Token de usuario de Discord", "Token de usuário do Discord"),
+            ["QuestTokenPlaceholder"] = T("Paste your user token", "Pega tu token de usuario", "Cole seu token de usuário"),
+            ["QuestTokenHelp"] = T(
+                "The token is stored locally in settings.json and is only used to complete quests.",
+                "El token se guarda localmente en settings.json y solo se usa para completar misiones.",
+                "O token é salvo localmente em settings.json e só é usado para completar missões."),
+            ["QuestSaveToken"] = T("Save token", "Guardar token", "Salvar token"),
+            ["QuestTokenSet"] = T("Token ready", "Token listo", "Token pronto"),
+            ["QuestTokenMissing"] = T("No token", "Sin token", "Sem token"),
+            ["FarmQuests"] = T("Farm Quests", "Farmear misiones", "Farmar missões"),
+            ["QuestIdle"] = T("Ready to farm.", "Listo para farmear.", "Pronto para farmar."),
+            ["QuestStarting"] = T("Starting quest run...", "Iniciando el farmeo de misiones...", "Iniciando o farme de missões..."),
+            ["QuestStopped"] = T("Quest farming stopped.", "Farmeo de misiones detenido.", "Farme de missões parado.")
         };
 
         /// <summary>All keys, for tests.</summary>

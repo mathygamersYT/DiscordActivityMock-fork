@@ -74,6 +74,7 @@
             <Grid.RowDefinitions>
                 <RowDefinition Height="*"/>
                 <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
             <!-- Row 1: WordPad + Activity Selection -->
@@ -334,6 +335,104 @@
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <FontIcon Glyph="&#xE71A;" FontSize="14"/>
                             <TextBlock x:Name="StopBtnText" Text="Stop" FontWeight="SemiBold"/>
+                        </StackPanel>
+                    </Button>
+                </Grid>
+            </Border>
+
+            <!-- Row 3: Quest Farming -->
+            <Border Grid.Row="2" Margin="0,8,0,0" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" 
+                    CornerRadius="10" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" 
+                    BorderThickness="1" Padding="10">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="8"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Quest Badge -->
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <Border Width="24" Height="24" CornerRadius="12" Background="#5865F2">
+                            <TextBlock Text="Q" Foreground="White" FontWeight="Bold" FontSize="12"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <TextBlock x:Name="QuestTitleText" Text="Quest Farmer" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    </StackPanel>
+
+                    <!-- Token Button with Flyout -->
+                    <Button x:Name="QuestTokenBtn" Grid.Column="1" Margin="16,0,0,0" Padding="10,6" IsEnabled="False">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon Glyph="&#xE7B3;" FontSize="14"/>
+                            <TextBlock x:Name="QuestTokenStatusText" Text="No token" FontSize="12"/>
+                        </StackPanel>
+                        <Button.Flyout>
+                            <Flyout x:Name="QuestTokenFlyout" Placement="Bottom" Opening="QuestTokenFlyout_Opening">
+                                <StackPanel Spacing="12" Width="300">
+                                    <TextBlock x:Name="QuestTokenFlyoutTitle" Text="Discord user token" FontWeight="SemiBold" FontSize="14"/>
+                                    <PasswordBox x:Name="QuestTokenBox" PlaceholderText="Paste your user token"/>
+                                    <TextBlock x:Name="QuestTokenHelpText"
+                                               Text="The token is stored locally in settings.json and is only used to complete quests."
+                                               FontSize="11" TextWrapping="Wrap"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                    <Button x:Name="QuestSaveTokenBtn" HorizontalAlignment="Stretch" Click="QuestSaveTokenBtn_Click">
+                                        <TextBlock x:Name="QuestSaveTokenText" Text="Save token"/>
+                                    </Button>
+                                </StackPanel>
+                            </Flyout>
+                        </Button.Flyout>
+                    </Button>
+
+                    <!-- Quest Status -->
+                    <TextBlock x:Name="QuestStatusText" Grid.Column="2" Margin="16,0" FontSize="12"
+                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                               Text="Ready to farm."/>
+
+                    <!-- Progress -->
+                    <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <ProgressBar x:Name="QuestProgress" Width="100" Height="6" Minimum="0" Maximum="100" Value="0"/>
+                        <TextBlock x:Name="QuestPercentText" Text="" FontSize="12" MinWidth="34" FontFamily="Consolas"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                    </StackPanel>
+
+                    <!-- Farm Button -->
+                    <Button x:Name="FarmQuestsBtn" Grid.Column="4" Margin="12,0,0,0" IsEnabled="False" Padding="16,8" Click="FarmQuestsBtn_Click">
+                        <Button.Resources>
+                            <SolidColorBrush x:Key="ButtonBackground">#43b581</SolidColorBrush>
+                            <SolidColorBrush x:Key="ButtonBackgroundPointerOver">#3ca374</SolidColorBrush>
+                            <SolidColorBrush x:Key="ButtonBackgroundPressed">#358a66</SolidColorBrush>
+                            <SolidColorBrush x:Key="ButtonBackgroundDisabled">#3a4a5a</SolidColorBrush>
+                            <SolidColorBrush x:Key="ButtonForeground">White</SolidColorBrush>
+                            <SolidColorBrush x:Key="ButtonForegroundPointerOver">White</SolidColorBrush>
+                            <SolidColorBrush x:Key="ButtonForegroundPressed">White</SolidColorBrush>
+                            <SolidColorBrush x:Key="ButtonForegroundDisabled">#8899aa</SolidColorBrush>
+                        </Button.Resources>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xE768;" FontSize="14"/>
+                            <TextBlock x:Name="FarmBtnText" Text="Farm Quests" FontWeight="SemiBold"/>
+                        </StackPanel>
+                    </Button>
+
+                    <!-- Stop Button -->
+                    <Button x:Name="StopQuestsBtn" Grid.Column="6" IsEnabled="False" Padding="16,8" Click="StopQuestsBtn_Click">
+                        <Button.Resources>
+                            <SolidColorBrush x:Key="ButtonBackground">#ed4245</SolidColorBrush>
+                            <SolidColorBrush x:Key="ButtonBackgroundPointerOver">#d63d40</SolidColorBrush>
+                            <SolidColorBrush x:Key="ButtonBackgroundPressed">#bf3639</SolidColorBrush>
+                            <SolidColorBrush x:Key="ButtonBackgroundDisabled">#5a3a3a</SolidColorBrush>
+                            <SolidColorBrush x:Key="ButtonForeground">White</SolidColorBrush>
+                            <SolidColorBrush x:Key="ButtonForegroundPointerOver">White</SolidColorBrush>
+                            <SolidColorBrush x:Key="ButtonForegroundPressed">White</SolidColorBrush>
+                            <SolidColorBrush x:Key="ButtonForegroundDisabled">#aa8888</SolidColorBrush>
+                        </Button.Resources>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xE71A;" FontSize="14"/>
+                            <TextBlock x:Name="StopQuestsBtnText" Text="Stop" FontWeight="SemiBold"/>
                         </StackPanel>
                     </Button>
                 </Grid>
