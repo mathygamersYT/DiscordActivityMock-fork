@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
 using System.Text.Json.Nodes;
@@ -28,9 +29,13 @@ namespace DiscordActivityMockV2
 
         private readonly QuestClient _client;
 
-        public QuestFarmer(QuestClient client)
+        /// <summary>Optional hook that starts a hidden, renamed game process so Discord detects real playtime.</summary>
+        private readonly Func<string, CancellationToken, Task<Process?>>? _gameLauncher;
+
+        public QuestFarmer(QuestClient client, Func<string, CancellationToken, Task<Process?>>? gameLauncher = null)
         {
             _client = client;
+            _gameLauncher = gameLauncher;
             _client.Log += message => Status(message);
         }
 
@@ -219,39 +224,80 @@ namespace DiscordActivityMockV2
 
             Status($"Simulating {QuestName(quest)} for quest progress ({target / 60.0:F0} min needed). Keep this running.");
 
-            bool finished = false;
-            while (true)
+            // PLAY_ON_DESKTOP quests only count playtime the Discord client actually detects, so start a hidden
+            // renamed process like manual mode does; when that is not possible, fall back to presence-only.
+            Process? gameProcess = null;
+            if (_gameLauncher != null)
             {
-                cancellationToken.ThrowIfCancellationRequested();
-
-                JsonNode status = await _client.GameHeartbeatAsync(QuestId(quest), appId, false, cancellationToken);
-                int progress = TaskProgress(status, "PLAY_ON_DESKTOP");
-                if (HasField(status, "completed_at") || progress >= target)
+                try
                 {
-                    finished = true;
-                    break;
+                    gameProcess = await _gameLauncher(QuestName(quest), cancellationToken);
+                    if (gameProcess != null)
+                        Status($"Started hidden '{gameProcess.ProcessName}' process so Discord detects real playtime.");
+                    else
+                        Status($"'{QuestName(quest)}' has no catalog match or usable WordPad source - farming with presence only (progress may not count).");
                 }
-
-                if (!IsTruthy(Prop(status, "progress"))) // Python: `if not status.get("progress")`.
+                catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
                 {
-                    Status($"Unexpected heartbeat response: {Summarize(status)}");
-                    break;
+                    AppLog.Error("Launch quest game process", ex);
+                    Status($"Could not start a game process for '{QuestName(quest)}' ({ex.Message}) - farming with presence only.");
                 }
-
-                Status($"Quest progress: {progress}s/{target}s ({Math.Max(0, target - progress) / 60.0:F0} min left)");
-                reportFraction(target > 0 ? progress / (double)target : 1.0);
-                await Task.Delay(TimeSpan.FromSeconds(QuestClient.HeartbeatSeconds), cancellationToken);
             }
 
-            JsonNode final = await _client.GameHeartbeatAsync(QuestId(quest), appId, true, cancellationToken);
-            if (finished || HasField(final, "completed_at"))
+            try
             {
-                Status($"Quest completed: {QuestName(quest)}");
-                Status("Claim the reward in Discord: Settings > Gift Inventory");
+                bool finished = false;
+                while (true)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+
+                    JsonNode status = await _client.GameHeartbeatAsync(QuestId(quest), appId, false, cancellationToken);
+                    int progress = TaskProgress(status, "PLAY_ON_DESKTOP");
+                    if (HasField(status, "completed_at") || progress >= target)
+                    {
+                        finished = true;
+                        break;
+                    }
+
+                    if (!IsTruthy(Prop(status, "progress"))) // Python: `if not status.get("progress")`.
+                    {
+                        Status($"Unexpected heartbeat response: {Summarize(status)}");
+                        break;
+                    }
+
+                    Status($"Quest progress: {progress}s/{target}s ({Math.Max(0, target - progress) / 60.0:F0} min left)");
+                    reportFraction(target > 0 ? progress / (double)target : 1.0);
+                    await Task.Delay(TimeSpan.FromSeconds(QuestClient.HeartbeatSeconds), cancellationToken);
+                }
+
+                JsonNode final = await _client.GameHeartbeatAsync(QuestId(quest), appId, true, cancellationToken);
+                if (finished || HasField(final, "completed_at"))
+                {
+                    Status($"Quest completed: {QuestName(quest)}");
+                    Status("Claim the reward in Discord: Settings > Gift Inventory");
+                }
+                else
+                {
+                    Status($"Stopped before completion: {QuestName(quest)}");
+                }
             }
-            else
+            finally
             {
-                Status($"Stopped before completion: {QuestName(quest)}");
+                if (gameProcess != null)
+                    KillQuietly(gameProcess); // Completion, stop, or error: never leave the game process behind.
+            }
+        }
+
+        private static void KillQuietly(Process process)
+        {
+            try
+            {
+                if (!process.HasExited)
+                    process.Kill(entireProcessTree: true);
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
+            {
+                // Already exited or not killable — best effort only.
             }
         }
 

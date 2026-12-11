@@ -689,26 +689,50 @@ namespace DiscordActivityMockV2
 
             try
             {
-                var client = new QuestClient(_discordToken);
-                _activeQuestClient = client;
-                var farmer = new QuestFarmer(client);
-
-                farmer.StatusChanged += message => DispatcherQueue.TryEnqueue(() =>
+                // PLAY_ON_DESKTOP quests count playtime from games the Discord client actually detects, so make
+                // sure the activity catalog is loaded and prepare a launcher for hidden renamed game processes.
+                if (_downloadedActivities == null || _downloadedActivities.Length == 0)
                 {
-                    if (!_isWindowClosed)
-                        QuestStatusText.Text = message;
-                });
-                farmer.ProgressChanged += percent => DispatcherQueue.TryEnqueue(() =>
+                    try
+                    {
+                        await LoadCatalogAsync(userRequested: false);
+                    }
+                    catch (Exception ex) when (!cts.IsCancellationRequested)
+                    {
+                        // Farming can still run presence-only; the launcher warns per quest.
+                        AppLog.Error("Load catalog for quest farming", ex);
+                    }
+                }
+
+                var questGameLauncher = new QuestGameLauncher(_downloadedActivities ?? Array.Empty<ActivityItem>(), tempSessionsPath);
+                try
                 {
-                    if (_isWindowClosed)
-                        return;
+                    var client = new QuestClient(_discordToken);
+                    _activeQuestClient = client;
+                    var farmer = new QuestFarmer(client,
+                        (appName, token) => questGameLauncher.LaunchAsync(appName, token));
 
-                    int clamped = Math.Clamp(percent, 0, 100);
-                    QuestProgress.Value = clamped;
-                    QuestPercentText.Text = $"{clamped}%";
-                });
+                    farmer.StatusChanged += message => DispatcherQueue.TryEnqueue(() =>
+                    {
+                        if (!_isWindowClosed)
+                            QuestStatusText.Text = message;
+                    });
+                    farmer.ProgressChanged += percent => DispatcherQueue.TryEnqueue(() =>
+                    {
+                        if (_isWindowClosed)
+                            return;
 
-                await farmer.RunAsync(cts.Token);
+                        int clamped = Math.Clamp(percent, 0, 100);
+                        QuestProgress.Value = clamped;
+                        QuestPercentText.Text = $"{clamped}%";
+                    });
+
+                    await farmer.RunAsync(cts.Token);
+                }
+                finally
+                {
+                    questGameLauncher.Dispose(); // Kills any game process still running and removes session folders.
+                }
             }
             catch (OperationCanceledException)
             {
